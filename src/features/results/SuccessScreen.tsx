@@ -15,9 +15,15 @@ interface SuccessScreenProps {
   readonly result: RunResult;
   readonly onPlayAgain: () => void;
   readonly onNewName: () => void;
+  readonly onBackToCast?: () => void;
 }
 
-export function SuccessScreen({ result, onPlayAgain, onNewName }: SuccessScreenProps) {
+export function SuccessScreen({
+  result,
+  onPlayAgain,
+  onNewName,
+  onBackToCast,
+}: SuccessScreenProps) {
   const reduced = useReducedMotion();
   const [actionStatus, setActionStatus] = useState("");
 
@@ -80,6 +86,11 @@ export function SuccessScreen({ result, onPlayAgain, onNewName }: SuccessScreenP
             <Type aria-hidden="true" />
             Try another name
           </button>
+          {onBackToCast !== undefined && (
+            <button type="button" className="secondary-button" onClick={onBackToCast}>
+              Back to Cast
+            </button>
+          )}
           <button
             type="button"
             className="secondary-button"

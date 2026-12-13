@@ -10,9 +10,15 @@ export interface LineClearFeedbackEvent {
 
 interface LineClearFeedbackProps {
   readonly event: LineClearFeedbackEvent;
+  readonly singular?: string;
+  readonly plural?: string;
 }
 
-export function LineClearFeedback({ event }: LineClearFeedbackProps) {
+export function LineClearFeedback({
+  event,
+  singular = "NAME PIECE",
+  plural = "NAME PIECES",
+}: LineClearFeedbackProps) {
   const hasWaste = event.transfersWasted > 0;
   const kind = hasWaste ? "wasted" : "earned";
   const title = `${event.linesCleared} ${
@@ -21,9 +27,9 @@ export function LineClearFeedback({ event }: LineClearFeedbackProps) {
   const detail = hasWaste
     ? event.transfersStored > 0
       ? `+${event.transfersStored} STORED · ${event.transfersWasted} LOST · FULL`
-      : `${event.transfersWasted === 1 ? "NAME PIECE" : "NAME PIECES"} LOST · FULL · USE SHIFT`
+      : `${event.transfersWasted === 1 ? singular : plural} LOST · FULL · USE SHIFT`
     : `+${event.transfersStored} ${
-        event.transfersStored === 1 ? "NAME PIECE" : "NAME PIECES"
+        event.transfersStored === 1 ? singular : plural
       } · ${event.bankCount}/${maximumTransferCount}`;
 
   return (

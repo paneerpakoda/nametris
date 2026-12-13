@@ -8,7 +8,7 @@ import {
 } from "../features/juice/preferences";
 
 import { playerTitles } from "../game/config/titles";
-import type { RunResult } from "../game/engine/result";
+import type { LossResult, RunResult } from "../game/engine/result";
 import { App } from "./App";
 
 const result: RunResult = {
@@ -42,17 +42,78 @@ const result: RunResult = {
 };
 
 describe("App", () => {
-  it("renders the Nametris welcome shell", () => {
+  it("opens on the chain and keeps the name game one step away", async () => {
+    const user = userEvent.setup();
     render(<App />);
+
+    expect(screen.getByRole("region", { name: "Cast display" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Have you played Tetris?" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Yes, start" }));
+    expect(screen.getByRole("heading", { name: "The keys" })).toBeInTheDocument();
+    expect(screen.getByText("Stamp the piece onto the layout")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Play" }));
+
+    expect(
+      screen.getByRole("grid", { name: "Normal Tetris board" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Name game" }));
 
     expect(screen.getByRole("heading", { name: "NAMETRIS" })).toBeInTheDocument();
     expect(screen.getByLabelText("Your name")).toBeInTheDocument();
+  });
+
+  it("returns to Cast from a name win or loss and still opens the name welcome", async () => {
+    const user = userEvent.setup();
+    const loss: LossResult = {
+      outcome: "lost",
+      name: result.name,
+      completionRatio: result.completionRatio,
+      displayPercent: result.displayPercent,
+      score: result.score,
+      activeMilliseconds: result.activeMilliseconds,
+      linesCleared: result.linesCleared,
+      level: result.level,
+      fourLineClears: result.fourLineClears,
+      routedAttempts: result.routedAttempts,
+      successfulStencilLocks: result.successfulStencilLocks,
+      canceledRoutes: result.canceledRoutes,
+      distinctStencilPieceTypes: result.distinctStencilPieceTypes,
+      maximumBoardStackHeight: result.maximumBoardStackHeight,
+      stencilCellsFilled: result.stencilCellsFilled,
+      stencil: result.stencil,
+    };
+    const { unmount } = render(<App initialOutcome={result} />);
+
+    await user.click(screen.getByRole("button", { name: "Back to Cast" }));
+    expect(screen.getByRole("region", { name: "Cast display" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Yes, start" }));
+    await user.click(screen.getByRole("button", { name: "Play" }));
+    await user.click(screen.getByRole("button", { name: "Name game" }));
+    expect(screen.getByLabelText("Your name")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Back to Cast" }));
+    expect(screen.getByRole("region", { name: "Cast display" })).toBeInTheDocument();
+
+    unmount();
+    render(<App initialOutcome={loss} />);
+    await user.click(screen.getByRole("button", { name: "Back to Cast" }));
+    expect(
+      screen.queryByRole("heading", { name: "STACK OVERFLOW" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Cast display" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Name game" }));
+    expect(screen.getByRole("heading", { name: "NAMETRIS" })).toBeInTheDocument();
   });
 
   it("shows how it works on the first start, then a playable board", async () => {
     const user = userEvent.setup();
     render(<App />);
 
+    await user.click(screen.getByRole("button", { name: "Name game" }));
     await user.type(screen.getByLabelText("Your name"), "JO");
     await user.click(screen.getByRole("button", { name: "Start building" }));
     expect(
@@ -91,6 +152,7 @@ describe("App", () => {
     const user = userEvent.setup();
     render(<App />);
 
+    await user.click(screen.getByRole("button", { name: "Name game" }));
     await user.type(screen.getByLabelText("Your name"), "JO");
     await user.click(screen.getByRole("button", { name: "Start building" }));
     await user.click(screen.getByRole("button", { name: "Skip" }));
@@ -106,6 +168,7 @@ describe("App", () => {
     const user = userEvent.setup();
     render(<App />);
 
+    await user.click(screen.getByRole("button", { name: "Name game" }));
     await user.type(screen.getByLabelText("Your name"), "JO");
     await user.click(screen.getByRole("button", { name: "Start building" }));
     await user.click(screen.getByRole("button", { name: "Skip" }));
@@ -128,6 +191,7 @@ describe("App", () => {
     const user = userEvent.setup();
     render(<App />);
 
+    await user.click(screen.getByRole("button", { name: "Name game" }));
     await user.type(screen.getByLabelText("Your name"), "JO");
     await user.click(screen.getByRole("button", { name: "Start building" }));
     await user.click(screen.getByRole("button", { name: "Skip" }));
@@ -145,6 +209,7 @@ describe("App", () => {
     const user = userEvent.setup();
     render(<App />);
 
+    await user.click(screen.getByRole("button", { name: "Name game" }));
     await user.type(screen.getByLabelText("Your name"), "JO");
     await user.click(screen.getByRole("button", { name: "Start building" }));
     await user.click(screen.getByRole("button", { name: "Skip" }));
@@ -161,6 +226,7 @@ describe("App", () => {
     const user = userEvent.setup();
     render(<App />);
 
+    await user.click(screen.getByRole("button", { name: "Name game" }));
     await user.type(screen.getByLabelText("Your name"), "JO");
     await user.click(screen.getByRole("button", { name: "Start building" }));
     await user.click(screen.getByRole("button", { name: "Skip" }));
@@ -189,13 +255,17 @@ describe("App", () => {
     expect(localStorage.getItem("nametris.playerName")).toBeNull();
     expect(localStorage.getItem("nametris.howItWorksSeen")).toBeNull();
     expect(localStorage.getItem("nametris.juice")).toBeNull();
-    expect(
-      [...Array(localStorage.length)].every(
-        (_, index) => !localStorage.key(index)?.startsWith("nametris."),
-      ),
-    ).toBe(true);
-    expect(screen.getByLabelText("Your name")).toHaveValue("");
+    expect(localStorage.getItem("nametris.castIntro")).toBeNull();
+    const nametrisKeys = [...Array(localStorage.length)]
+      .map((_, index) => localStorage.key(index))
+      .filter((key) => key?.startsWith("nametris."));
+    expect(nametrisKeys).toEqual(["nametris.chain"]);
+    expect(screen.getByRole("region", { name: "Cast display" })).toBeInTheDocument();
     expect(getJuicePreferences().muted).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Yes, start" }));
+    await user.click(screen.getByRole("button", { name: "Play" }));
+    await user.click(screen.getByRole("button", { name: "Name game" }));
+    expect(screen.getByLabelText("Your name")).toHaveValue("");
     expect(screen.queryByText(/Run over|STACK OVERFLOW/)).not.toBeInTheDocument();
   });
 
@@ -203,6 +273,7 @@ describe("App", () => {
     const user = userEvent.setup();
     render(<App />);
 
+    await user.click(screen.getByRole("button", { name: "Name game" }));
     await user.type(screen.getByLabelText("Your name"), "JO");
     await user.click(screen.getByRole("button", { name: "Start building" }));
     await user.click(screen.getByRole("button", { name: "Skip" }));
@@ -210,7 +281,7 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Reset game" }));
     await user.click(screen.getByRole("button", { name: "Reset" }));
 
-    expect(screen.getByLabelText("Your name")).toHaveValue("");
+    expect(screen.getByRole("region", { name: "Cast display" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Run over" })).not.toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: "STACK OVERFLOW" }),

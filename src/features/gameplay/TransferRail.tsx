@@ -10,6 +10,8 @@ interface TransferRailProps {
   readonly onTouchSend?: () => void;
   readonly fillingFrom?: number | null;
   readonly counterTick?: boolean;
+  readonly railLabel?: string;
+  readonly countLabel?: string;
 }
 
 export function TransferRail({
@@ -18,14 +20,16 @@ export function TransferRail({
   onTouchSend,
   fillingFrom = null,
   counterTick = false,
+  railLabel = "Name pieces and next piece",
+  countLabel = "NAME PIECES",
 }: TransferRailProps) {
   const isFull = transferCount >= maximumTransferCount;
 
   return (
-    <aside className="transfer-rail" aria-label="Name pieces and next piece">
+    <aside className="transfer-rail" aria-label={railLabel}>
       <div
         className={`transfer-arrows${isFull ? " is-full" : ""}`}
-        aria-label={`${transferCount} name pieces`}
+        aria-label={`${transferCount} ${countLabel.toLowerCase()}`}
       >
         {Array.from({ length: maximumTransferCount }, (_, index) => (
           <span
@@ -66,11 +70,11 @@ export function TransferRail({
           }`}
           data-testid="transfer-metric"
           data-status={isFull ? "full" : "available"}
-          aria-label={`Name pieces: ${transferCount} of ${maximumTransferCount}${
+          aria-label={`${countLabel}: ${transferCount} of ${maximumTransferCount}${
             isFull ? ". Send one." : ""
           }`}
         >
-          <span>NAME PIECES</span>
+          <span>{countLabel}</span>
           <strong data-testid="transfers">
             {transferCount} <small>/ {maximumTransferCount}</small>
           </strong>

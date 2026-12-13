@@ -21,6 +21,8 @@ interface BoardGridProps {
   readonly tokenRow?: number | null;
   readonly danger?: boolean;
   readonly shiftReady?: boolean;
+  readonly routeHint?: string;
+  readonly showRouteZone?: boolean;
   readonly levelUp?: number | null;
   readonly reducedMotion?: boolean;
   readonly lossGrey?: "down" | "instant" | null;
@@ -46,6 +48,8 @@ export function BoardGrid({
   tokenRow = null,
   danger = false,
   shiftReady = false,
+  routeHint,
+  showRouteZone = true,
   levelUp = null,
   reducedMotion = false,
   lossGrey = null,
@@ -79,21 +83,26 @@ export function BoardGrid({
         aria-rowcount={VISIBLE_BOARD_HEIGHT}
         aria-colcount={10}
       >
-        <span
-          className={`transfer-route-zone${slowZoneActive ? " is-slow-zone" : ""}`}
-          data-testid="route-zone-label"
-          aria-hidden="true"
-        >
-          <strong>{slowZoneActive ? "SLOW ZONE" : "SEND ZONE"}</strong>
-          <small>
-            {slowZoneActive
-              ? "FULL BANK · 50%"
-              : `TOP ${routeZoneVisibleRows} ROWS · SHIFT`}
-          </small>
-        </span>
-        <span className="transfer-route-deadline" aria-hidden="true">
-          <small>SEND LINE</small>
-        </span>
+        {showRouteZone && (
+          <span
+            className={`transfer-route-zone${slowZoneActive ? " is-slow-zone" : ""}`}
+            data-testid="route-zone-label"
+            aria-hidden="true"
+          >
+            <strong>{slowZoneActive ? "SLOW ZONE" : "SEND ZONE"}</strong>
+            <small>
+              {routeHint ??
+                (slowZoneActive
+                  ? "FULL BANK · 50%"
+                  : `TOP ${routeZoneVisibleRows} ROWS · SHIFT`)}
+            </small>
+          </span>
+        )}
+        {showRouteZone && (
+          <span className="transfer-route-deadline" aria-hidden="true">
+            <small>SEND LINE</small>
+          </span>
+        )}
         {freezeRemaining !== null && (
           <div
             className="freeze-budget"
@@ -125,12 +134,19 @@ export function BoardGrid({
             const key = cellKey(boardRow, column);
             const isActive = activeCells.has(key);
             const isGhost = lockedPiece === null && !isActive && ghostCells.has(key);
+            const shiftable =
+              shiftReady &&
+              isActive &&
+              (!showRouteZone ||
+                (boardRow >= HIDDEN_BOARD_ROWS &&
+                  boardRow < HIDDEN_BOARD_ROWS + routeZoneVisibleRows));
             const pieceType = isActive ? activePiece.type : lockedPiece;
             const lockFlash = lockFlashKeys?.has(key) ?? false;
             const trail = trailKeys?.has(key) ?? false;
             const className = [
               "board-cell",
               isGhost ? "is-ghost" : "",
+              shiftable ? "is-shiftable" : "",
               lockFlash ? "is-lock-flash color-flash" : "",
               trail ? "is-drop-trail" : "",
             ]
