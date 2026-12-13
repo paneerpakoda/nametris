@@ -20,7 +20,6 @@ describe("player-name privacy boundary", () => {
 
     render(<App />);
     await user.click(screen.getByRole("button", { name: "Yes, start" }));
-    await user.click(screen.getByRole("button", { name: "Play" }));
     await user.click(screen.getByRole("button", { name: "Name game" }));
     await user.type(screen.getByLabelText("Your name"), "Privy");
     await user.click(screen.getByRole("button", { name: "Start building" }));

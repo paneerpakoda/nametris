@@ -3,7 +3,6 @@ import { expect, test, type Page } from "@playwright/test";
 async function openNameWelcome(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Yes, start" }).click();
-  await page.getByRole("button", { name: "Play" }).click();
   await page.getByRole("button", { name: "Name game" }).click();
   await expect(page.getByRole("region", { name: "Welcome display" })).toBeVisible();
 }

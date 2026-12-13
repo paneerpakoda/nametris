@@ -252,8 +252,83 @@
   font-size: 18px;
 }
 
-.chain-play.is-lesson .rail-next-piece {
-  visibility: hidden;
+.chain-lesson-card {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "kicker action"
+    "title action"
+    "detail action";
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+  padding: 12px 14px;
+  border: 2px solid var(--phosphor-red);
+  border-radius: 5px;
+  background: #100806;
+}
+
+.chain-lesson-card .chain-lesson-kicker {
+  grid-area: kicker;
+}
+
+.chain-lesson-card .chain-lesson-title {
+  grid-area: title;
+  margin: 0;
+  color: #fff4d8;
+  font-family: var(--font-display, var(--font-ui));
+  font-size: clamp(18px, 2.4vh, 26px);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.chain-lesson-card .chain-lesson-detail {
+  grid-area: detail;
+  max-width: 68ch;
+  color: var(--crt-text);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.chain-lesson-actions {
+  display: grid;
+  grid-area: action;
+  justify-items: end;
+  gap: 8px;
+}
+
+.chain-lesson-actions .primary-button {
+  margin: 0;
+}
+
+.chain-lesson-wait {
+  margin: 0;
+  color: var(--crt-muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+
+.chain-intro-note {
+  margin: 0;
+  max-width: 28ch;
+  color: var(--crt-muted);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.chain-play.is-lesson-source .rail-next-piece,
+.chain-play.is-lesson-next-rows .rail-next-piece,
+.chain-play.is-lesson-path .board-frame,
+.chain-play.is-lesson-actions .board-frame,
+.chain-play.is-lesson-drops .board-frame,
+.chain-play.is-lesson-row .board-frame,
+.chain-play.is-lesson-shift .transfer-arrows,
+.chain-play.is-lesson-shift .chain-shape-frame,
+.chain-play.is-lesson-shift-actions .chain-shape-frame {
+  outline: 2px solid #fff4d8;
+  outline-offset: 4px;
 }
 
 .chain-play.is-lesson-clear .chain-side,

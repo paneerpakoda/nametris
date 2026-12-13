@@ -52,10 +52,6 @@ describe("App", () => {
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Yes, start" }));
-    expect(screen.getByRole("heading", { name: "The keys" })).toBeInTheDocument();
-    expect(screen.getByText("Stamp the piece onto the layout")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Play" }));
 
     expect(
       screen.getByRole("grid", { name: "Normal Tetris board" }),
@@ -65,6 +61,45 @@ describe("App", () => {
 
     expect(screen.getByRole("heading", { name: "NAMETRIS" })).toBeInTheDocument();
     expect(screen.getByLabelText("Your name")).toBeInTheDocument();
+  });
+
+  it("teaches Tetris one idea at a time before shifting", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "Not yet" }));
+    expect(
+      screen.getByRole("heading", { name: "Where pieces come from" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Next box/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "What shifting does" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("heading", { name: "Where it drops" })).toBeInTheDocument();
+    expect(screen.getByText(/pale piece/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(
+      screen.getByRole("heading", { name: "While it is falling" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Move or turn the piece" }),
+    ).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Move right" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByRole("heading", { name: "A flat top" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("heading", { name: "The long piece" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(
+      screen.getByRole("heading", { name: "Squares and the rest" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("heading", { name: "Quick drops" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Drop the piece" })).toBeDisabled();
   });
 
   it("returns to Cast from a name win or loss and still opens the name welcome", async () => {
@@ -92,7 +127,6 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Back to Cast" }));
     expect(screen.getByRole("region", { name: "Cast display" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Yes, start" }));
-    await user.click(screen.getByRole("button", { name: "Play" }));
     await user.click(screen.getByRole("button", { name: "Name game" }));
     expect(screen.getByLabelText("Your name")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Back to Cast" }));
@@ -255,7 +289,7 @@ describe("App", () => {
     expect(localStorage.getItem("nametris.playerName")).toBeNull();
     expect(localStorage.getItem("nametris.howItWorksSeen")).toBeNull();
     expect(localStorage.getItem("nametris.juice")).toBeNull();
-    expect(localStorage.getItem("nametris.castIntro")).toBeNull();
+    expect(localStorage.getItem("nametris.castLesson")).toBeNull();
     const nametrisKeys = [...Array(localStorage.length)]
       .map((_, index) => localStorage.key(index))
       .filter((key) => key?.startsWith("nametris."));
@@ -263,7 +297,6 @@ describe("App", () => {
     expect(screen.getByRole("region", { name: "Cast display" })).toBeInTheDocument();
     expect(getJuicePreferences().muted).toBe(false);
     await user.click(screen.getByRole("button", { name: "Yes, start" }));
-    await user.click(screen.getByRole("button", { name: "Play" }));
     await user.click(screen.getByRole("button", { name: "Name game" }));
     expect(screen.getByLabelText("Your name")).toHaveValue("");
     expect(screen.queryByText(/Run over|STACK OVERFLOW/)).not.toBeInTheDocument();

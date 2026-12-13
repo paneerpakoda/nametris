@@ -16,7 +16,6 @@ async function waitForDisplay(page: Page, label: string) {
 async function openWelcome(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Yes, start" }).click();
-  await page.getByRole("button", { name: "Play" }).click();
   await page.getByRole("button", { name: "Name game" }).click();
   await waitForDisplay(page, "Welcome display");
 }

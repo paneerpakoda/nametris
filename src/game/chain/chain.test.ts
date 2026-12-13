@@ -4,6 +4,7 @@ import { createSeededRandom } from "../engine/bag";
 import { getPieceCells } from "../engine/pieces";
 import {
   bankNow,
+  armPracticeLine,
   beginPractice,
   cancelShapePiece,
   chooseOffer,
@@ -290,6 +291,14 @@ describe("chain play", () => {
     expect(locked.board.board.every((row) => row.every((cell) => cell === null))).toBe(
       true,
     );
+  });
+
+  it("clears the lined-up practice row and stores a shift", () => {
+    const armed = armPracticeLine(startChain(createChainMeta(), 4));
+    expect(armed.board.activePiece.type).toBe("I");
+    const dropped = playBoard(armed, { type: "hard-drop" });
+    expect(dropped.board.linesCleared).toBe(1);
+    expect(dropped.board.transferCount).toBe(1);
   });
 
   it("keeps the level earned from cleared lines into the next layout", () => {

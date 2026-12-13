@@ -118,6 +118,28 @@ const practiceShape: LiveShape = {
   ),
 };
 
+export function armPracticeLine(state: ChainState): ChainState {
+  const practice = beginPractice(state);
+  const board = practice.board.board.map((row) => [...row]);
+  const bottom = board[board.length - 1];
+  if (bottom !== undefined) {
+    for (let column = 0; column < bottom.length; column += 1) {
+      if (column < spawnColumn || column > spawnColumn + 3) {
+        bottom[column] = "T";
+      }
+    }
+  }
+  return {
+    ...practice,
+    board: {
+      ...practice.board,
+      board,
+      activePiece: { type: "I", rotation: 0, row: 6, column: spawnColumn },
+      transferCount: 0,
+    },
+  };
+}
+
 export function beginPractice(state: ChainState): ChainState {
   return {
     ...state,

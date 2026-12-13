@@ -13,6 +13,7 @@ import { maximumTransferCount } from "../../game/config/gameplay";
 import { getGhostPiece } from "../../game/engine/session";
 import { formatActiveTime } from "../../game/runtime/clock";
 import {
+  armPracticeLine,
   bankNow,
   beginPractice,
   canShiftPiece,
@@ -21,7 +22,6 @@ import {
   finishPractice,
   lockShapePiece,
   moveShapePiece,
-  notePracticeDrop,
   playBoard,
   purchaseNode,
   purchaseReroll,
@@ -46,7 +46,6 @@ import { readChainRun, writeChainRun } from "../../game/chain/storage";
 import {
   cellCap,
   cellFilled,
-  findLegalShapePlacement,
   keptStampCells,
   pieceCoversThickCell,
   shapeCatalog,
@@ -57,6 +56,8 @@ import {
   type StrictnessMark,
 } from "../../game/chain/shapes";
 import type { ActivePiece } from "../../game/model/types";
+import { CastLessonCard } from "./CastLesson";
+import { lessonSteps } from "./lessonSteps";
 import { BoardGrid } from "../gameplay/BoardGrid";
 import {
   LineClearFeedback,
@@ -73,7 +74,7 @@ interface ChainScreenProps {
   readonly onReset: () => void;
 }
 
-const introKey = "nametris.castIntro";
+const introKey = "nametris.castLesson";
 
 const markChoices: Readonly<
   Record<StrictnessMark, { title: string; tagline: string }>
@@ -125,18 +126,7 @@ function powerStatus(state: ChainState): string | null {
   return null;
 }
 
-type IntroMode = "ask" | "keys" | "teach" | "done";
-
-const castKeys = [
-  { keys: ["←", "→", "A", "D"], label: "Move" },
-  { keys: ["↑", "X", "Z"], label: "Rotate" },
-  { keys: ["↓", "S"], label: "Soft drop" },
-  { keys: ["SPACE"], label: "Hard drop" },
-  { keys: ["SHIFT"], label: "Stamp the piece onto the layout" },
-  { keys: ["ENTER"], label: "Lock the stamp" },
-  { keys: ["ESC"], label: "Cancel the stamp" },
-  { keys: ["P"], label: "Pause" },
-] as const;
+type IntroMode = "ask" | "lesson" | "done";
 
 function readIntroMode(): IntroMode {
   try {
@@ -153,12 +143,14 @@ export function ChainScreen({ seed, onNameGame, onReset }: ChainScreenProps) {
   const [dismissedCoach, setDismissedCoach] = useState<string | null>(null);
   const [lineClear, setLineClear] = useState<LineClearFeedbackEvent | null>(null);
   const [introMode, setIntroMode] = useState<IntroMode>(readIntroMode);
-  const [keysNext, setKeysNext] = useState<"play" | "teach">("play");
+  const [lessonIndex, setLessonIndex] = useState(0);
+  const [lessonReady, setLessonReady] = useState(false);
   const [state, setState] = useState<ChainState>(() => readChainRun(seed));
   const shellRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef(state);
   const helpOpenRef = useRef(false);
   const introRef = useRef(introMode);
+  const lessonRef = useRef(lessonIndex);
   const pausedForHelp = useRef(false);
   const seenLines = useRef(state.board.linesCleared);
   const seenShifts = useRef(state.board.transferCount);
@@ -167,19 +159,10 @@ export function ChainScreen({ seed, onNameGame, onReset }: ChainScreenProps) {
   stateRef.current = state;
   helpOpenRef.current = helpOpen;
   introRef.current = introMode;
+  lessonRef.current = lessonIndex;
+  const lessonStep = lessonSteps[lessonIndex] ?? lessonSteps[0];
 
-  const intro =
-    introMode === "ask"
-      ? "ask"
-      : introMode === "keys"
-        ? "keys"
-        : introMode === "teach"
-          ? state.phase === "place"
-            ? "lock"
-            : state.board.transferCount > 0
-              ? "shift"
-              : "clear"
-          : null;
+  const intro = introMode === "ask" ? "ask" : introMode === "lesson" ? "lesson" : null;
 
   function finishIntro() {
     try {
@@ -190,18 +173,41 @@ export function ChainScreen({ seed, onNameGame, onReset }: ChainScreenProps) {
     setIntroMode("done");
   }
 
-  function continueFromKeys() {
-    if (keysNext === "teach") {
-      setIntroMode("teach");
-      setState((current) => beginPractice(current));
+  function startLesson() {
+    setLessonIndex(0);
+    setLessonReady(false);
+    setIntroMode("lesson");
+    setState((current) => beginPractice(current));
+  }
+
+  function advanceLesson() {
+    const step = lessonSteps[lessonRef.current];
+    if (step === undefined || (step.action !== "read" && !lessonReady)) {
       return;
     }
+    const nextIndex = lessonRef.current + 1;
+    const next = lessonSteps[nextIndex];
+    if (next === undefined) {
+      return;
+    }
+    setLessonReady(false);
+    setLessonIndex(nextIndex);
+    if (next.id === "row") {
+      setState((current) => armPracticeLine(current));
+    }
+  }
+
+  function skipLesson() {
     finishIntro();
+    setState((current) => finishPractice(current));
   }
 
   useEffect(() => {
+    if (introMode === "lesson") {
+      return;
+    }
     writeChainRun(state);
-  }, [state]);
+  }, [state, introMode]);
 
   useEffect(() => {
     shellRef.current?.focus();
@@ -261,8 +267,7 @@ export function ChainScreen({ seed, onNameGame, onReset }: ChainScreenProps) {
   useEffect(() => {
     if (
       introMode === "ask" ||
-      introMode === "keys" ||
-      introMode === "teach" ||
+      introMode === "lesson" ||
       state.phase !== "play" ||
       state.board.phase !== "playing"
     ) {
@@ -306,15 +311,108 @@ export function ChainScreen({ seed, onNameGame, onReset }: ChainScreenProps) {
     setHelpOpen(true);
   }
 
+  function handleLessonKey(key: string, lowered: string) {
+    const step = lessonSteps[lessonRef.current];
+    if (step === undefined) {
+      return;
+    }
+    const phase = stateRef.current.phase;
+    if (step.id === "actions") {
+      if (lowered === "arrowleft" || lowered === "a") {
+        update((current) => playBoard(current, { type: "move", columnDelta: -1 }));
+        setLessonReady(true);
+      } else if (lowered === "arrowright" || lowered === "d") {
+        update((current) => playBoard(current, { type: "move", columnDelta: 1 }));
+        setLessonReady(true);
+      } else if (lowered === "arrowup" || lowered === "x") {
+        update((current) =>
+          playBoard(current, { type: "rotate", direction: "clockwise" }),
+        );
+        setLessonReady(true);
+      } else if (lowered === "z") {
+        update((current) =>
+          playBoard(current, { type: "rotate", direction: "counterclockwise" }),
+        );
+        setLessonReady(true);
+      }
+      return;
+    }
+    if (step.id === "drops") {
+      if (lowered === "arrowdown" || lowered === "s" || key === " ") {
+        update((current) =>
+          playBoard(
+            current,
+            key === " " ? { type: "hard-drop" } : { type: "soft-drop" },
+          ),
+        );
+        setLessonReady(true);
+      } else if (lowered === "arrowleft" || lowered === "a") {
+        update((current) => playBoard(current, { type: "move", columnDelta: -1 }));
+      } else if (lowered === "arrowright" || lowered === "d") {
+        update((current) => playBoard(current, { type: "move", columnDelta: 1 }));
+      } else if (lowered === "arrowup" || lowered === "x") {
+        update((current) =>
+          playBoard(current, { type: "rotate", direction: "clockwise" }),
+        );
+      } else if (lowered === "z") {
+        update((current) =>
+          playBoard(current, { type: "rotate", direction: "counterclockwise" }),
+        );
+      }
+      return;
+    }
+    if (step.id === "row" && key === " ") {
+      update((current) => {
+        const next = playBoard(current, { type: "hard-drop" });
+        if (next.board.linesCleared > current.board.linesCleared) {
+          queueMicrotask(() => setLessonReady(true));
+        }
+        return next;
+      });
+      return;
+    }
+    if (step.id === "shift" || (step.id === "shift-actions" && phase !== "place")) {
+      if (lowered === "shift") {
+        update((current) => {
+          const next = routeToShape(current);
+          if (next.phase === "place") {
+            queueMicrotask(() => setLessonReady(true));
+          }
+          return next;
+        });
+      }
+      return;
+    }
+    if (step.id !== "shift-actions" || phase !== "place") {
+      return;
+    }
+    if (lowered === "arrowleft" || lowered === "a") {
+      update((current) => moveShapePiece(current, 0, -1));
+    } else if (lowered === "arrowright" || lowered === "d") {
+      update((current) => moveShapePiece(current, 0, 1));
+    } else if (lowered === "arrowup" || lowered === "w") {
+      update((current) => moveShapePiece(current, -1, 0));
+    } else if (lowered === "arrowdown" || lowered === "s") {
+      update((current) => moveShapePiece(current, 1, 0));
+    } else if (lowered === "x") {
+      update((current) => rotateShapePiece(current, 1));
+    } else if (lowered === "z") {
+      update((current) => rotateShapePiece(current, -1));
+    } else if (lowered === "enter" || key === " ") {
+      tryLock();
+    } else if (lowered === "escape") {
+      update(cancelShapePiece);
+      setLessonReady(false);
+    }
+  }
+
   function handleKey(key: string) {
     const lowered = key.toLowerCase();
     if (introRef.current === "ask") {
       return;
     }
-    if (introRef.current === "keys") {
-      if (lowered === "enter") {
-        continueFromKeys();
-      }
+    if (introRef.current === "lesson") {
+      handleLessonKey(key, lowered);
       return;
     }
     if (helpOpenRef.current) {
@@ -342,32 +440,6 @@ export function ChainScreen({ seed, onNameGame, onReset }: ChainScreenProps) {
     }
     if (phase === "shop") {
       return;
-    }
-    if (introRef.current === "teach") {
-      if (phase === "place") {
-        if (lowered === "enter" || key === " ") {
-          tryLock();
-        }
-        return;
-      }
-      if (phase === "play" && stateRef.current.board.transferCount > 0) {
-        if (lowered === "shift") {
-          update(routeToShape);
-        } else if (lowered === "p" || lowered === "escape") {
-          update(togglePause);
-        }
-        return;
-      }
-      if (phase === "play") {
-        if (key === " ") {
-          update((current) =>
-            notePracticeDrop(playBoard(current, { type: "hard-drop" })),
-          );
-        } else if (lowered === "p" || lowered === "escape") {
-          update(togglePause);
-        }
-        return;
-      }
     }
     if (phase === "place") {
       if (lowered === "arrowleft" || lowered === "a") {
@@ -434,7 +506,7 @@ export function ChainScreen({ seed, onNameGame, onReset }: ChainScreenProps) {
       const next = lockShapePiece(current);
       if (next === current) {
         queueMicrotask(() => setNotice("Move the stamp onto open cells."));
-      } else if (introRef.current === "teach") {
+      } else if (introRef.current === "lesson") {
         queueMicrotask(finishIntro);
         return finishPractice(next);
       } else if (current.doubleLayers && hitThick) {
@@ -489,27 +561,7 @@ export function ChainScreen({ seed, onNameGame, onReset }: ChainScreenProps) {
   const kept =
     state.shapePiece === null ? 0 : keptStampCells(state.shape, state.shapePiece).size;
   const bankFull = state.board.transferCount >= maximumTransferCount;
-  const lesson = intro === "clear" || intro === "shift" || intro === "lock";
-  const lessonLine =
-    intro === "clear"
-      ? { title: "Press Space", detail: "The block falls.", key: "SPACE" }
-      : intro === "shift"
-        ? {
-            title: "Press Shift",
-            detail: "It jumps onto the blue squares.",
-            key: "SHIFT",
-          }
-        : intro === "lock"
-          ? {
-              title: "Press Enter",
-              detail: "The blue squares stay filled.",
-              key: "ENTER",
-            }
-          : null;
-  const lessonLanding =
-    intro === "shift"
-      ? findLegalShapePlacement(state.shape, state.board.activePiece.type)
-      : null;
+  const lesson = intro === "lesson";
   const coach = lesson
     ? null
     : state.phase === "place"
@@ -538,7 +590,6 @@ export function ChainScreen({ seed, onNameGame, onReset }: ChainScreenProps) {
       <div
         className={`chain-shell${canShift ? " is-shift-ready" : ""}${
           intro === "ask" ||
-          intro === "keys" ||
           state.phase === "pause" ||
           helpOpen ||
           state.phase === "between" ||
@@ -581,32 +632,31 @@ export function ChainScreen({ seed, onNameGame, onReset }: ChainScreenProps) {
             </button>
           </div>
         </header>
-        <div className={`chain-play${lesson ? ` is-lesson is-lesson-${intro}` : ""}`}>
-          {lessonLine !== null && (
-            <div className="chain-lesson-banner" role="status" aria-live="polite">
-              <p className="chain-lesson-kicker">Practice</p>
-              <h2 className="chain-lesson-title">{lessonLine.title}</h2>
-              <p className="chain-lesson-detail">{lessonLine.detail}</p>
-              <p className="chain-lesson-keys">
-                <KeyHint wide>{lessonLine.key}</KeyHint>
-              </p>
-            </div>
+        <div
+          className={`chain-play${
+            lesson && lessonStep !== undefined
+              ? ` is-lesson is-lesson-${lessonStep.id}`
+              : ""
+          }`}
+        >
+          {lesson && lessonStep !== undefined && (
+            <CastLessonCard
+              step={lessonStep}
+              ready={lessonReady}
+              body={
+                lessonStep.id === "shift-actions" && state.phase !== "place"
+                  ? "The piece is back on the board, and you still have the shift. Press Shift to send it again."
+                  : undefined
+              }
+              onNext={advanceLesson}
+              onSkip={skipLesson}
+            />
           )}
           <section className="board-panel" aria-label="Line board">
             <div className="panel-heading">
               <div>
-                <p className="panel-kicker">
-                  {intro === "clear" || intro === "shift"
-                    ? "Do this"
-                    : "01 / Clear lines"}
-                </p>
-                <h2>
-                  {intro === "clear"
-                    ? "Press Space"
-                    : intro === "shift"
-                      ? "Press Shift"
-                      : "Tetris board"}
-                </h2>
+                <p className="panel-kicker">01 / Clear lines</p>
+                <h2>Tetris board</h2>
               </div>
             </div>
             <div className="board-fit">
@@ -650,23 +700,11 @@ export function ChainScreen({ seed, onNameGame, onReset }: ChainScreenProps) {
             </div>
             <div className="chain-shape-heading">
               <div>
-                <p className="panel-kicker">
-                  {intro === "clear"
-                    ? "After that"
-                    : intro === "shift" || intro === "lock"
-                      ? "Do this"
-                      : "02 / Fill the layout"}
-                </p>
+                <p className="panel-kicker">02 / Fill the layout</p>
                 <h2>
-                  {intro === "clear"
-                    ? "Four squares"
-                    : intro === "shift"
-                      ? "Press Shift"
-                      : intro === "lock"
-                        ? "Press Enter"
-                        : state.phase === "place"
-                          ? `Place the ${state.shapePiece?.type ?? "piece"}`
-                          : state.shape.name}
+                  {state.phase === "place"
+                    ? `Place the ${state.shapePiece?.type ?? "piece"}`
+                    : state.shape.name}
                 </h2>
               </div>
               <strong className="completion-value">{completion}%</strong>
@@ -700,7 +738,7 @@ export function ChainScreen({ seed, onNameGame, onReset }: ChainScreenProps) {
                 Thick {thickCells.length}
               </li>
             </ul>
-            <ShapeView shape={state.shape} piece={lessonLanding ?? state.shapePiece} />
+            <ShapeView shape={state.shape} piece={state.shapePiece} />
             {state.phase === "place" ? (
               <div className="stencil-actions">
                 <p className="chain-action-copy">
@@ -809,24 +847,17 @@ export function ChainScreen({ seed, onNameGame, onReset }: ChainScreenProps) {
           >
             <div className="chain-intro-ask">
               <h2>Have you played Tetris?</h2>
+              <p className="chain-intro-note">
+                If not, we will take Tetris one idea at a time.
+              </p>
               <div className="chain-intro-choices">
-                <button
-                  type="button"
-                  className="primary-button"
-                  onClick={() => {
-                    setKeysNext("play");
-                    setIntroMode("keys");
-                  }}
-                >
+                <button type="button" className="primary-button" onClick={finishIntro}>
                   Yes, start
                 </button>
                 <button
                   type="button"
                   className="secondary-button"
-                  onClick={() => {
-                    setKeysNext("teach");
-                    setIntroMode("keys");
-                  }}
+                  onClick={startLesson}
                 >
                   Not yet
                 </button>
@@ -834,71 +865,25 @@ export function ChainScreen({ seed, onNameGame, onReset }: ChainScreenProps) {
             </div>
           </div>
         )}
-        {intro === "keys" && (
-          <div className="chain-intro is-keys">
-            <section
-              className="how-it-works"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="cast-keys-title"
-            >
-              <p className="panel-kicker">How it works</p>
-              <h2 id="cast-keys-title">The keys</h2>
-              <ul className="how-it-works-keys">
-                {castKeys.map((row) => (
-                  <li key={row.label}>
-                    <span>
-                      {row.keys.map((key) => (
-                        <KeyHint key={key} wide={key.length > 2}>
-                          {key}
-                        </KeyHint>
-                      ))}
-                    </span>
-                    {row.label}
-                  </li>
-                ))}
-              </ul>
-              <div className="how-it-works-actions">
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={continueFromKeys}
-                >
-                  Skip
-                </button>
-                <button
-                  type="button"
-                  className="primary-button compact"
-                  onClick={continueFromKeys}
-                >
-                  {keysNext === "teach" ? "Practice" : "Play"}
-                </button>
-              </div>
-            </section>
+        {state.phase === "pause" && !helpOpen && intro !== "ask" && (
+          <div className="game-overlay" role="dialog" aria-label="Game paused">
+            <p className="panel-kicker">Take a breath</p>
+            <h2>Game paused</h2>
+            <p>Your stack is waiting.</p>
+            <div className="overlay-actions">
+              <button
+                type="button"
+                className="primary-button compact"
+                onClick={() => update(togglePause)}
+              >
+                Resume game
+              </button>
+              <button type="button" className="secondary-button" onClick={onReset}>
+                Reset game
+              </button>
+            </div>
           </div>
         )}
-        {state.phase === "pause" &&
-          !helpOpen &&
-          intro !== "ask" &&
-          intro !== "keys" && (
-            <div className="game-overlay" role="dialog" aria-label="Game paused">
-              <p className="panel-kicker">Take a breath</p>
-              <h2>Game paused</h2>
-              <p>Your stack is waiting.</p>
-              <div className="overlay-actions">
-                <button
-                  type="button"
-                  className="primary-button compact"
-                  onClick={() => update(togglePause)}
-                >
-                  Resume game
-                </button>
-                <button type="button" className="secondary-button" onClick={onReset}>
-                  Reset game
-                </button>
-              </div>
-            </div>
-          )}
       </div>
     </CabinetShell>
   );
