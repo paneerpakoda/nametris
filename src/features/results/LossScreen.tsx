@@ -11,9 +11,15 @@ interface LossScreenProps {
   readonly result: LossResult;
   readonly onPlayAgain: () => void;
   readonly onNewName: () => void;
+  readonly onBackToCast?: () => void;
 }
 
-export function LossScreen({ result, onPlayAgain, onNewName }: LossScreenProps) {
+export function LossScreen({
+  result,
+  onPlayAgain,
+  onNewName,
+  onBackToCast,
+}: LossScreenProps) {
   return (
     <CabinetShell
       screenLabel="Loss display"
@@ -61,6 +67,11 @@ export function LossScreen({ result, onPlayAgain, onNewName }: LossScreenProps) 
               <Type aria-hidden="true" />
               Try another name
             </button>
+            {onBackToCast !== undefined && (
+              <button type="button" className="secondary-button" onClick={onBackToCast}>
+                Back to Cast
+              </button>
+            )}
           </div>
         </div>
       </main>

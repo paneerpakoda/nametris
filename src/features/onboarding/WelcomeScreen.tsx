@@ -18,6 +18,7 @@ import "../../styles/onboarding.css";
 interface WelcomeScreenProps {
   readonly onStart: (name: string) => void;
   readonly onReset?: () => void;
+  readonly onBack?: () => void;
   readonly initialName?: string;
   readonly initialNameTrimmed?: boolean;
 }
@@ -25,6 +26,7 @@ interface WelcomeScreenProps {
 export function WelcomeScreen({
   onStart,
   onReset,
+  onBack,
   initialName = "",
   initialNameTrimmed = false,
 }: WelcomeScreenProps) {
@@ -139,41 +141,48 @@ export function WelcomeScreen({
                 <span className="label">Start building</span>
               </button>
             </div>
-            {onReset !== undefined &&
-              (resetConfirm ? (
-                <div className="welcome-reset-confirm">
-                  <p>Reset everything? This clears the saved name and settings.</p>
-                  <button
-                    ref={resetConfirmRef}
-                    type="button"
-                    className="welcome-reset"
-                    onClick={onReset}
-                  >
-                    Reset
-                  </button>
-                  <button
-                    type="button"
-                    className="welcome-reset"
-                    onClick={() => {
-                      setResetConfirm(false);
-                      window.requestAnimationFrame(() =>
-                        resetButtonRef.current?.focus(),
-                      );
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <button
-                  ref={resetButtonRef}
-                  type="button"
-                  className="welcome-reset"
-                  onClick={() => setResetConfirm(true)}
-                >
-                  Reset game
+            <div className="welcome-links">
+              {onBack !== undefined && (
+                <button type="button" className="welcome-reset" onClick={onBack}>
+                  Back to Cast
                 </button>
-              ))}
+              )}
+              {onReset !== undefined &&
+                (resetConfirm ? (
+                  <div className="welcome-reset-confirm">
+                    <p>Reset everything? This clears the saved name and settings.</p>
+                    <button
+                      ref={resetConfirmRef}
+                      type="button"
+                      className="welcome-reset"
+                      onClick={onReset}
+                    >
+                      Reset
+                    </button>
+                    <button
+                      type="button"
+                      className="welcome-reset"
+                      onClick={() => {
+                        setResetConfirm(false);
+                        window.requestAnimationFrame(() =>
+                          resetButtonRef.current?.focus(),
+                        );
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    ref={resetButtonRef}
+                    type="button"
+                    className="welcome-reset"
+                    onClick={() => setResetConfirm(true)}
+                  >
+                    Reset game
+                  </button>
+                ))}
+            </div>
           </form>
         </section>
       </main>

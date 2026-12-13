@@ -163,14 +163,29 @@
   content: "!";
 }
 
+.welcome-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.welcome-links .welcome-reset {
+  margin-top: 0;
+}
+
 .welcome-reset-confirm {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 0;
 }
 
 .welcome-reset-confirm p {
+  flex: 1 0 100%;
   margin: 0;
   color: var(--crt-text);
   font-family: var(--font-ui);
@@ -381,6 +396,17 @@
   height: 100%;
   padding: 24px;
   place-items: center;
+}
+
+@media (max-height: 800px) {
+  .welcome-screen {
+    padding: 8px 16px;
+  }
+
+  .welcome-brand-mark img {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .how-it-works {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { ChainScreen } from "../features/chain/ChainScreen";
 import { GameplayScreen } from "../features/gameplay/GameplayScreen";
 import { HowItWorks } from "../features/onboarding/HowItWorks";
 import { markHowItWorksSeen } from "../features/onboarding/howItWorksStorage";
@@ -30,12 +31,17 @@ export function App({ initialOutcome }: AppProps) {
   const [seed, setSeed] = useState(() => createRunSeed(window.location.search));
   const [showIntro, setShowIntro] = useState(false);
   const [welcomeEpoch, setWelcomeEpoch] = useState(0);
+  const [mode, setMode] = useState<"chain" | "name">(initialOutcome ? "name" : "chain");
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     document.documentElement.classList.toggle("is-reduced-motion", reducedMotion);
     return () => document.documentElement.classList.remove("is-reduced-motion");
   }, [reducedMotion]);
+
+  useEffect(() => {
+    document.title = mode === "name" ? "Nametris" : "Cast";
+  }, [mode]);
 
   function nextSeed() {
     setSeed(createRunSeed(window.location.search));
@@ -52,11 +58,19 @@ export function App({ initialOutcome }: AppProps) {
     setSessionName(null);
   }
 
+  function backToCast() {
+    setOutcome(null);
+    setSessionName(null);
+    setShowIntro(false);
+    setMode("chain");
+  }
+
   function resetGame() {
     resetAllGameData();
     setOutcome(null);
     setSessionName(null);
     setShowIntro(false);
+    setMode("chain");
     nextSeed();
     setWelcomeEpoch((current) => current + 1);
   }
@@ -67,17 +81,23 @@ export function App({ initialOutcome }: AppProps) {
         result={outcome}
         onPlayAgain={playAgain}
         onNewName={tryAnotherName}
+        onBackToCast={backToCast}
       />
     );
   }
 
   if (outcome?.outcome === "lost") {
     return (
-      <LossScreen result={outcome} onPlayAgain={playAgain} onNewName={tryAnotherName} />
+      <LossScreen
+        result={outcome}
+        onPlayAgain={playAgain}
+        onNewName={tryAnotherName}
+        onBackToCast={backToCast}
+      />
     );
   }
 
-  if (sessionName !== null && showIntro) {
+  if (mode === "name" && sessionName !== null && showIntro) {
     return (
       <HowItWorks
         onDone={() => {
@@ -88,7 +108,7 @@ export function App({ initialOutcome }: AppProps) {
     );
   }
 
-  if (sessionName !== null) {
+  if (mode === "name" && sessionName !== null) {
     return (
       <GameplayScreen
         key={runNumber}
@@ -103,20 +123,31 @@ export function App({ initialOutcome }: AppProps) {
     );
   }
 
-  const storedName = readStoredPlayerName();
+  if (mode === "name") {
+    const storedName = readStoredPlayerName();
+    return (
+      <WelcomeScreen
+        key={welcomeEpoch}
+        initialName={storedName.name}
+        initialNameTrimmed={storedName.trimmed}
+        onReset={resetGame}
+        onBack={() => setMode("chain")}
+        onStart={(name) => {
+          storePlayerName(name);
+          setOutcome(null);
+          setSessionName(name);
+          setShowIntro(true);
+        }}
+      />
+    );
+  }
 
   return (
-    <WelcomeScreen
+    <ChainScreen
       key={welcomeEpoch}
-      initialName={storedName.name}
-      initialNameTrimmed={storedName.trimmed}
+      seed={seed}
+      onNameGame={() => setMode("name")}
       onReset={resetGame}
-      onStart={(name) => {
-        storePlayerName(name);
-        setOutcome(null);
-        setSessionName(name);
-        setShowIntro(true);
-      }}
     />
   );
 }

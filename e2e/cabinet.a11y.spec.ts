@@ -1,8 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function openNameWelcome(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Yes, start" }).click();
+  await page.getByRole("button", { name: "Name game" }).click();
+  await expect(page.getByRole("region", { name: "Welcome display" })).toBeVisible();
+}
 
 test("keeps core CRT copy legible and high contrast", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByRole("region", { name: "Welcome display" })).toBeVisible();
+  await openNameWelcome(page);
   expect(
     await page
       .locator(".welcome-tagline")
@@ -72,8 +78,7 @@ test("completes onboarding, pause, finish, and replay with keyboard input", asyn
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  await expect(page.getByRole("region", { name: "Welcome display" })).toBeVisible();
+  await openNameWelcome(page);
 
   await page.keyboard.press("Tab");
   await expect(page.getByRole("textbox", { name: "Your name" })).toBeFocused();

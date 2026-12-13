@@ -514,6 +514,18 @@
   background: var(--color-ghost);
 }
 
+.board-cell.is-shiftable {
+  box-shadow:
+    inset 0 0 0 2px #f4f9ff,
+    0 0 8px rgb(87 177 255 / 80%);
+}
+
+.board-cell.is-shiftable {
+  box-shadow:
+    inset 0 0 0 2px #f4f9ff,
+    0 0 8px rgb(87 177 255 / 80%);
+}
+
 .board-grid.is-slow-zone::before {
   background:
     repeating-linear-gradient(
